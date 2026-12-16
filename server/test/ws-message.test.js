@@ -69,3 +69,39 @@ test("malformed JSON values do not crash the server or other connections", async
   other.close();
   bad.close();
 });
+
+test("non-string join code and chat text do not crash the server", async (t) => {
+  const { child, port } = await startServer();
+  let exited = false;
+  child.on("exit", () => {
+    exited = true;
+  });
+  t.after(() => child.kill());
+
+  const host = await connect(port);
+  const created = waitForType(host, "room-created");
+  host.send(JSON.stringify({ type: "create" }));
+  const { code } = await created;
+
+  const bad = await connect(port);
+  const badError = waitForType(bad, "error");
+  bad.send(JSON.stringify({ type: "join", code: { toString: 1 } }));
+  await badError;
+  host.send(JSON.stringify({ type: "chat", text: { toString: 1 } }));
+  host.send(JSON.stringify({ type: "chat", text: ["x"] }));
+  await new Promise((r) => setTimeout(r, 300));
+  assert.equal(exited, false, "server process exited after non-string field");
+
+  const guest = await connect(port);
+  const joined = waitForType(guest, "room-joined");
+  guest.send(JSON.stringify({ type: "join", code }));
+  assert.equal((await joined).code, code);
+
+  const chat = waitForType(guest, "chat");
+  host.send(JSON.stringify({ type: "chat", text: "hello" }));
+  assert.equal((await chat).text, "hello");
+
+  host.close();
+  bad.close();
+  guest.close();
+});
