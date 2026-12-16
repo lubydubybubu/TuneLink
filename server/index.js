@@ -206,6 +206,15 @@ wss.on("connection", (ws, req) => {
       console.log("WS message parse failed");
       return;
     }
+    if (
+      !message ||
+      typeof message !== "object" ||
+      Array.isArray(message) ||
+      (message.type !== undefined && typeof message.type !== "string")
+    ) {
+      console.log("WS message ignored: invalid shape");
+      return;
+    }
     if (DEBUG_LOGS) {
       console.log("WS message", {
         type: message?.type,
@@ -234,6 +243,10 @@ wss.on("connection", (ws, req) => {
     }
 
     if (message.type === "join") {
+      if (message.code !== undefined && typeof message.code !== "string") {
+        send(ws, { type: "error", message: "Room not found" });
+        return;
+      }
       if (ws.roomCode) {
         leaveRoom(ws);
       }
@@ -297,7 +310,8 @@ wss.on("connection", (ws, req) => {
       if (!ws.roomCode) return;
       const room = rooms.get(ws.roomCode);
       if (!room) return;
-      const text = String(message.text || "").trim();
+      if (typeof message.text !== "string") return;
+      const text = message.text.trim();
       if (!text) return;
       const payload = {
         type: "chat",
