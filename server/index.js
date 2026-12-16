@@ -206,6 +206,15 @@ wss.on("connection", (ws, req) => {
       console.log("WS message parse failed");
       return;
     }
+    if (
+      !message ||
+      typeof message !== "object" ||
+      Array.isArray(message) ||
+      (message.type !== undefined && typeof message.type !== "string")
+    ) {
+      console.log("WS message ignored: invalid shape");
+      return;
+    }
     if (DEBUG_LOGS) {
       console.log("WS message", {
         type: message?.type,
